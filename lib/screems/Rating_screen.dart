@@ -12,122 +12,150 @@ class _RatingScreenState extends State<RatingScreen> {
   StateMachineController? controller;
   SMITrigger? trigSuccess;
   SMITrigger? trigFail;
+  SMINumber? numLook;
 
-  int rating = 0;
-  int previousRating = 0;
+  int selectedStars = 0;
 
-  final titleCtrl = TextEditingController();
-  final commentCtrl = TextEditingController();
+  void _onInit(Artboard artboard) {
+    controller = StateMachineController.fromArtboard(artboard, "Login Machine");
+
+    if (controller == null) return;
+    artboard.addController(controller!);
+
+    trigSuccess = controller!.findSMI("trigSuccess");
+    trigFail = controller!.findSMI("trigFail");
+    numLook = controller!.findSMI("numLook");
+
+    numLook?.value = 50; // Mirada neutral al activar las estrellas
+  }
+
+  void onStarTap(int index) {
+    bool activating = false;
+    setState(() {
+      // Si la estrella ya está seleccionada, la desactivamos
+      if (selectedStars == index) {
+        selectedStars = index - 1; // desactiva la estrella tocada
+        activating = false;
+      } else {
+        selectedStars = index; // activa hasta la estrella tocada
+        activating = true;
+      }
+    });
+
+    // Actualizamos la mirada del oso
+    numLook?.value = (selectedStars / 5 * 100);
+
+    // Activamos las animaciones según si activamos o desactivamos estrellas
+    if (activating) {
+      // Al activar una estrella
+      if (selectedStars <= 2) {
+        trigFail?.fire();
+      } else if (selectedStars >= 4) {
+        trigSuccess?.fire();
+      }
+    } else {
+      // Al desactivar una estrella
+      if (selectedStars < 2) {
+        trigFail?.fire();
+      } else if (selectedStars >= 3) {
+        trigSuccess?.fire();
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final Size size = MediaQuery.of(context).size;
     return Scaffold(
-      appBar: AppBar(title: const Text("Calificación")),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            // Rive Model
-            SizedBox(
-              height: 200,
-              child: RiveAnimation.asset(
-                "assets/animated_login_character.riv",
-                stateMachines: ["Login Machine"],
-                onInit: (artboard) {
-                  controller = StateMachineController.fromArtboard(
-                    artboard,
-                    "Login Machine",
-                  );
-                  if (controller == null) return;
-                  artboard.addController(controller!);
-
-                  trigSuccess = controller!.findSMI("trigSuccess");
-                  trigFail = controller!.findSMI("trigFail");
-                },
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // generar las estrellas usando la libreria rate_in_stars
-            Row(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(5, (index) {
-                final starValue = index + 1;
-                return IconButton(
-                  iconSize: 40,
-                  onPressed: () {
-                    setState(() {
-                      previousRating = rating;
-                      rating = starValue;
-
-                      if (rating > previousRating) {
-                        trigSuccess?.fire();
-                      } else if (rating < previousRating) {
-                        trigFail?.fire();
-                      }
-                    });
-                  },
-                  icon: Icon(
-                    Icons.star,
-                    color: starValue <= rating ? Colors.amber : Colors.grey,
+              children: [
+                SizedBox(
+                  height: 200,
+                  child: RiveAnimation.asset(
+                    "assets/animated_login_character.riv",
+                    stateMachines: ["Login Machine"],
+                    onInit: _onInit,
                   ),
-                );
-              }),
-            ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  "Enjoying the app?",
+                  style: TextStyle(
+                    fontSize: 28,
+                    color: Colors.black,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  "How many stars would you give your experience?",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.grey, fontSize: 16),
+                ),
 
-            const SizedBox(height: 20),
+                const SizedBox(height: 22),
 
-            TextField(
-              controller: titleCtrl,
-              decoration: InputDecoration(labelText: ""),
-            ),
+                const SizedBox(height: 20),
 
-            const SizedBox(height: 10),
-
-            TextField(
-              controller: commentCtrl,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: "whith how many stras do you rate your experience.",
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            SizedBox(
-              width: size.width,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text("?"),
-                  TextButton(
-                    onPressed: () {},
-                    child: const Text(
-                      "Register",
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.bold,
-                        decoration: TextDecoration.underline,
+                // generar las estrellas usando la libreria rate_in_stars
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, (index) {
+                    return GestureDetector(
+                      onTap: () => onStarTap(index + 1),
+                      child: Icon(
+                        Icons.star,
+                        size: 40,
+                        color: index < selectedStars
+                            ? const Color.fromARGB(255, 248, 188, 9)
+                            : const Color.fromARGB(255, 190, 167, 167),
                       ),
+                    );
+                  }),
+                ),
+
+                const SizedBox(height: 20),
+
+                ElevatedButton(
+                  onPressed: () {},
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                  child: const Text(
+                    "Rate Now",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
                   ),
-                ],
-              ),
-            ),
+                ),
 
-            const SizedBox(height: 10),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.grey),
-              child: const Text("Ahora no"),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: () {},
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                  child: const Text(
+                    "No Thanks",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    controller?.dispose();
+    super.dispose();
   }
 }
