@@ -9,58 +9,70 @@ class RatingScreen extends StatefulWidget {
 }
 
 class _RatingScreenState extends State<RatingScreen> {
+  Artboard? _artboard;
   StateMachineController? controller;
   SMITrigger? trigSuccess;
   SMITrigger? trigFail;
   SMINumber? numLook;
-
   int selectedStars = 0;
 
   void _onInit(Artboard artboard) {
-    controller = StateMachineController.fromArtboard(artboard, "Login Machine");
+    _artboard = artboard;
+    //iniciamos el controlador para cargar una animacion
+    _initializeController();
+  }
 
-    if (controller == null) return;
-    artboard.addController(controller!);
+  void _initializeController() {
+    // Reinicia el controlador actual
+    if (controller != null) {
+      _artboard!.removeController(controller!);
+      controller!.dispose();
+    }
 
-    trigSuccess = controller!.findSMI("trigSuccess");
-    trigFail = controller!.findSMI("trigFail");
-    numLook = controller!.findSMI("numLook");
+    // Crea un nuevo controlador para poder cargar una nueva animacion eliminando la previa
+    controller = StateMachineController.fromArtboard(
+      _artboard!,
+      "Login Machine",
+    );
 
-    numLook?.value = 50; // Mirada neutral al activar las estrellas
+    if (controller != null) {
+      _artboard!.addController(controller!);
+
+      // Reconecta las animaciones después de reiniciar el controlador
+      trigSuccess = controller!.findSMI("trigSuccess");
+      trigFail = controller!.findSMI("trigFail");
+      numLook = controller!.findSMI("numLook");
+
+      numLook?.value = 50;
+    }
   }
 
   void onStarTap(int index) {
-    bool activating = false;
     setState(() {
-      // Si la estrella ya está seleccionada, la desactivamos
-      if (selectedStars == index) {
-        selectedStars = index - 1; // desactiva la estrella tocada
-        activating = false;
-      } else {
-        selectedStars = index; // activa hasta la estrella tocada
-        activating = true;
-      }
+      selectedStars = index;
     });
+    // Asegura que el artboard esté inicializado antes de proceder
+    if (_artboard == null) return;
 
-    // Actualizamos la mirada del oso
-    numLook?.value = (selectedStars / 5 * 100);
+    // Reinicializa el controlador para asegurar un estado nuevo sin animaciones previas
+    _initializeController();
 
-    // Activamos las animaciones según si activamos o desactivamos estrellas
-    if (activating) {
-      // Al activar una estrella
+    // Actualiza las animaciones inmediatamente con un nuevo controlador después de un breve retraso
+    Future.delayed(const Duration(milliseconds: 1), () {
+      numLook?.value = (selectedStars / 5 * 100);
+
       if (selectedStars <= 2) {
-        trigFail?.fire();
-      } else if (selectedStars >= 4) {
-        trigSuccess?.fire();
-      }
-    } else {
-      // Al desactivar una estrella
-      if (selectedStars < 2) {
         trigFail?.fire();
       } else if (selectedStars >= 3) {
         trigSuccess?.fire();
       }
-    }
+    });
+  }
+
+  @override
+  void dispose() {
+    controller?.dispose();
+    super.dispose();
   }
 
   @override
@@ -70,7 +82,7 @@ class _RatingScreenState extends State<RatingScreen> {
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.all(16.0),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -100,9 +112,8 @@ class _RatingScreenState extends State<RatingScreen> {
 
                 const SizedBox(height: 22),
 
-                const SizedBox(height: 20),
-
-                // generar las estrellas usando la libreria rate_in_stars
+                // generar las estrellas con los iconos de flutter dando propiedad de boton y ajenado un indice
+                // que por medio de este detecta cuantas seleccionamos y las rellena de un color amarillo o gris
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(5, (index) {
@@ -134,16 +145,23 @@ class _RatingScreenState extends State<RatingScreen> {
                 ),
 
                 const SizedBox(height: 10),
-                ElevatedButton(
-                  onPressed: () {},
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                  child: const Text(
-                    "No Thanks",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ElevatedButton(
+                      onPressed: () {},
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red,
+                      ),
+                      child: const Text(
+                        "No Thanks",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -151,11 +169,5 @@ class _RatingScreenState extends State<RatingScreen> {
         ),
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    controller?.dispose();
-    super.dispose();
   }
 }
